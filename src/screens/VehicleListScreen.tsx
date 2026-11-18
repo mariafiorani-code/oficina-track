@@ -29,7 +29,6 @@ const STATUS_FILTERS: { key: VehicleStatus | 'all'; label: string; icon: string 
 
 export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
   const { user, switchRole } = useAuth();
-  const mechanicId = 'mechanic_001';
   
   const { 
     vehicles, 
@@ -41,7 +40,7 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
     setSelectedStatus,
     searchQuery,
     setSearchQuery 
-  } = useVehicles(mechanicId);
+  } = useVehicles(user);
 
   const isMechanic = user?.role === 'mechanic';
 
@@ -84,15 +83,15 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
             <View style={styles.roleBanner}>
               <View style={styles.roleBadge}>
                 <Text style={styles.roleBadgeText}>
-                  {isMechanic ? 'MODO OFICINA (SEU CARLOS)' : 'MODO CLIENTE (ROBERTO)'}
+                  {isMechanic ? 'MODO OFICINA (SEU CARLOS)' : `CLIENTE: ${user?.name?.toUpperCase() || 'CLIENTE'}`}
                 </Text>
               </View>
               <TouchableOpacity 
                 style={styles.switchButton} 
-                onPress={switchRole}
+                onPress={() => navigation.navigate('Auth')}
                 activeOpacity={0.8}
               >
-                <Text style={styles.switchButtonText}>Alternar Perfil ⇄</Text>
+                <Text style={styles.switchButtonText}>Trocar de Conta ⇄</Text>
               </TouchableOpacity>
             </View>
 
@@ -109,7 +108,7 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
                 <Text style={styles.heroTitle}>
                   {isMechanic 
                     ? `${inRepairCount} veículos em bancada e ${readyCount} prontos` 
-                    : 'Acompanhe seu veículo em tempo real'}
+                    : `${user?.name || 'Cliente'} • Acompanhe seu carro`}
                 </Text>
                 <Text style={styles.heroSubtitle}>
                   Atualizações fotográficas e aprovação digital de orçamentos.

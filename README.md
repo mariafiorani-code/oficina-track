@@ -30,9 +30,21 @@ O **OficinaTrack** é um aplicativo mobile que conecta o Seu Carlos aos donos do
   $$\text{Recebido} \longrightarrow \text{Orçando} \longrightarrow \text{Aguardando Peça} \longrightarrow \text{Em Reparo} \longrightarrow \text{Pronto}$$
 * **Orçamento Digital:** Discriminação de peças de reposição e mão de obra, permitindo ao cliente aprovar ou recusar direto no app.
 * **Fotos Comprobatórias:** Registro fotográfico da entrada do carro e das peças defeituosas com a câmera/galeria.
-* **Dois Perfis no Mesmo App:**
-  * **Modo Mecânico:** Gestão de pátio, cadastro < 1 min, atualização rápida de status e criação de orçamento.
-  * **Modo Cliente:** Linha do tempo visual, galeria de evidências, aprovação de orçamentos e contato com a oficina via WhatsApp.
+* **Dois Perfis no Mesmo App com Autenticação e Privacidade:**
+  * **Modo Mecânico:** Protegido por PIN (**`12345`**). Acesso completo à oficina, todos os carros do pátio, cadastro < 1 min, atualização rápida de status e criação de orçamento.
+  * **Modo Cliente:** Login com e-mail e senha + opção de cadastro. Cada cliente visualiza **estritamente apenas os seus próprios carros**. Acompanha a linha do tempo visual, galeria de fotos de peças quebradas e aprova orçamentos.
+
+---
+
+## 👥 Contas de Teste Pré-Configuradas
+
+| Perfil | Nome | Acesso / E-mail | Senha / PIN | Carro Vinculado |
+| :--- | :--- | :--- | :--- | :--- |
+| **Mecânico** | Seu Carlos | *Área do Mecânico* | **`12345`** (PIN) | *Acesso a todos os veículos da oficina* |
+| **Cliente 1** | Roberto Silva | `roberto@gmail.com` | `123456` | **Volkswagen Gol 1.6 MSI** (`ABC-1234`) |
+| **Cliente 2** | Marcos Oliveira | `marcos@gmail.com` | `123456` | **Fiat Strada 1.4** (`DEF-5678`) |
+| **Cliente 3** | Camila Ramos | `camila@gmail.com` | `123456` | **Toyota Corolla 2.0** (`GHI-9012`) |
+| **Cliente 4** | Fernando Souza | `fernando@gmail.com` | `123456` | **Honda Civic 2.0** (`JKL-3456`) |
 
 ---
 

@@ -78,7 +78,7 @@ export const ProfileScreen: React.FC<any> = ({ navigation }) => {
         <View style={styles.menuCard}>
           <TouchableOpacity 
             style={styles.menuItem}
-            onPress={switchRole}
+            onPress={() => navigation.navigate('Auth')}
             activeOpacity={0.7}
           >
             <View style={styles.menuItemLeft}>
@@ -86,9 +86,9 @@ export const ProfileScreen: React.FC<any> = ({ navigation }) => {
                 <Text style={styles.menuIcon}>⇄</Text>
               </View>
               <View>
-                <Text style={styles.menuItemTitle}>Alternar Modo de Perfil</Text>
+                <Text style={styles.menuItemTitle}>Trocar de Conta / Modo</Text>
                 <Text style={styles.menuItemSub}>
-                  Mudar para {isMechanic ? 'Cliente' : 'Mecânico'}
+                  Entrar como {isMechanic ? 'Cliente' : 'Mecânico (com PIN)'}
                 </Text>
               </View>
             </View>

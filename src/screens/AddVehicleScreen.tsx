@@ -14,8 +14,10 @@ import { colors, spacing, borderRadius } from '../theme/colors';
 import { LargeButton } from '../components/LargeButton';
 import { firestoreService } from '../services/firestoreService';
 import { storageService } from '../services/storageService';
+import { useAuth } from '../context/AuthContext';
 
 export const AddVehicleScreen: React.FC<any> = ({ navigation }) => {
+  const { clientAccounts } = useAuth();
   const [plate, setPlate] = useState('');
   const [model, setModel] = useState('');
   const [year, setYear] = useState('');
@@ -58,14 +60,20 @@ export const AddVehicleScreen: React.FC<any> = ({ navigation }) => {
 
     setLoading(true);
     try {
-      const defaultPhoto = photoUri || 'https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?auto=format&fit=crop&w=800&q=80';
+      const defaultPhoto = photoUri || 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80';
       
+      const matchingClient = clientAccounts.find(c => 
+        c.name.toLowerCase() === clientName.trim().toLowerCase() ||
+        (clientPhone && c.phone && c.phone.replace(/\D/g, '') === clientPhone.replace(/\D/g, ''))
+      );
+      const targetClientId = matchingClient ? matchingClient.id : `client_${Date.now()}`;
+
       await firestoreService.addVehicle({
         plate: plate.toUpperCase().trim(),
         model: model.trim(),
         year: parseInt(year) || new Date().getFullYear(),
         color: color.trim() || 'Não informada',
-        clientId: `client_${Date.now()}`,
+        clientId: targetClientId,
         clientName: clientName.trim(),
         clientPhone: clientPhone.trim() || '(11) 99999-9999',
         reportedProblem: reportedProblem.trim(),
@@ -185,6 +193,36 @@ export const AddVehicleScreen: React.FC<any> = ({ navigation }) => {
         {/* Dados do Cliente */}
         <View style={styles.sectionCard}>
           <Text style={styles.sectionHeader}>Dados do Dono (Cliente)</Text>
+
+          <Text style={[styles.inputLabel, { marginBottom: 6 }]}>Vincular Cliente Cadastrado:</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+            {clientAccounts.map((c) => (
+              <TouchableOpacity
+                key={c.id}
+                style={{
+                  backgroundColor: clientName === c.name ? colors.primaryLight : colors.surfaceVariant,
+                  borderWidth: 1,
+                  borderColor: clientName === c.name ? colors.primary : colors.border,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 16,
+                  marginRight: 6,
+                }}
+                onPress={() => {
+                  setClientName(c.name);
+                  if (c.phone) setClientPhone(c.phone);
+                }}
+              >
+                <Text style={{
+                  fontSize: 12,
+                  fontWeight: '600',
+                  color: clientName === c.name ? colors.primary : colors.textSecondary,
+                }}>
+                  👤 {c.name.split(' ')[0]}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
 
           <Text style={styles.inputLabel}>Nome Completo *</Text>
           <TextInput

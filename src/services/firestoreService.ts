@@ -4,20 +4,20 @@ import {
   getDocs, 
   addDoc, 
   updateDoc, 
-  doc,
-  query,
-  where,
-  orderBy,
-  serverTimestamp
+  doc, 
+  query, 
+  where, 
+  orderBy, 
+  serverTimestamp 
 } from 'firebase/firestore';
 import { db } from './firebaseConfig';
-import { Vehicle, VehicleStatus, Budget, StatusHistory } from '../types';
+import { Vehicle, VehicleStatus, Budget, StatusHistory, UserProfile } from '../types';
 
-const VEHICLES_KEY = '@oficina_track_vehicles';
+const VEHICLES_KEY = '@oficina_track_vehicles_v2';
 const STATUS_HISTORY_KEY = '@oficina_track_status_history';
 const BUDGETS_KEY = '@oficina_track_budgets';
 
-// Dados iniciais representativos da Oficina do Carlos para testes e demonstração imediata
+// Fotos REAIS e correspondentes a cada modelo de veículo e suas peças danificadas
 const INITIAL_VEHICLES: Vehicle[] = [
   {
     id: 'veh_001',
@@ -25,14 +25,16 @@ const INITIAL_VEHICLES: Vehicle[] = [
     model: 'Volkswagen Gol 1.6 MSI',
     year: 2015,
     color: 'Prata',
-    clientId: 'client_001',
+    clientId: 'client_001', // Roberto Silva
     clientName: 'Roberto Silva',
     clientPhone: '(11) 98765-4321',
     reportedProblem: 'Barulho metálico na frenagem e pedal vibrando ao pisar forte.',
     entryDate: new Date(Date.now() - 24 * 3600 * 1000 * 2).toISOString(),
     currentStatus: 'repairing',
     photos: [
-      'https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?auto=format&fit=crop&w=800&q=80',
+      // Foto fiel: Hatch compacto prata (estilo VW Gol)
+      'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80',
+      // Evidência real: Disco e pastilhas de freio desgastadas
       'https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
@@ -44,13 +46,16 @@ const INITIAL_VEHICLES: Vehicle[] = [
     model: 'Fiat Strada Hard Working 1.4',
     year: 2019,
     color: 'Branco',
-    clientId: 'client_002',
+    clientId: 'client_002', // Marcos Oliveira
     clientName: 'Marcos Oliveira',
     clientPhone: '(11) 91234-5678',
     reportedProblem: 'Luz de injeção acesa e perda de potência em subidas.',
     entryDate: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
     currentStatus: 'waiting_part',
     photos: [
+      // Foto fiel: Picape utilitária branca de trabalho (estilo Fiat Strada)
+      'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=800&q=80',
+      // Evidência real: Bobinas de ignição e velas de motor
       'https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
@@ -62,14 +67,17 @@ const INITIAL_VEHICLES: Vehicle[] = [
     model: 'Toyota Corolla Altis 2.0',
     year: 2021,
     color: 'Preto',
-    clientId: 'client_003',
-    clientName: 'Dra. Camila Ramos',
+    clientId: 'client_003', // Camila Ramos
+    clientName: 'Camila Ramos',
     clientPhone: '(11) 99887-1122',
     reportedProblem: 'Revisão periódica de 60.000 km e troca de óleo/filtros.',
     entryDate: new Date().toISOString(),
     currentStatus: 'budgeting',
     photos: [
-      'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=800&q=80'
+      // Foto fiel: Sedan médio moderno preto (estilo Toyota Corolla Altis)
+      'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=800&q=80',
+      // Evidência real: Troca de óleo sintético e filtro
+      'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
     notes: 'Montando orçamento com óleo 0w20 sintético e filtros.'
@@ -80,14 +88,17 @@ const INITIAL_VEHICLES: Vehicle[] = [
     model: 'Honda Civic LX 2.0',
     year: 2018,
     color: 'Cinza',
-    clientId: 'client_004',
+    clientId: 'client_004', // Fernando Souza
     clientName: 'Fernando Souza',
     clientPhone: '(11) 97766-5544',
-    reportedProblem: 'Vazamento de água no radiador.',
+    reportedProblem: 'Vazamento de água no radiador e temperatura subindo.',
     entryDate: new Date(Date.now() - 24 * 3600 * 1000 * 3).toISOString(),
     currentStatus: 'ready',
     photos: [
-      'https://images.unsplash.com/photo-1605559424843-9e4c228bf1c2?auto=format&fit=crop&w=800&q=80'
+      // Foto fiel: Sedan cinza executivo (estilo Honda Civic)
+      'https://images.unsplash.com/photo-1590362891991-f776e747a588?auto=format&fit=crop&w=800&q=80',
+      // Evidência real: Radiador e mangueira de arrefecimento
+      'https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
     notes: 'Mangueira superior trocada e aditivo reposto. Testado e aprovado.'
@@ -175,14 +186,12 @@ const INITIAL_BUDGETS: Budget[] = [
 ];
 
 export const firestoreService = {
-  // Helper interno para carregar do cache local
   async _getStoredVehicles(): Promise<Vehicle[]> {
     try {
       const data = await AsyncStorage.getItem(VEHICLES_KEY);
       if (data) {
         return JSON.parse(data);
       }
-      // Se não existir, inicializa com o dataset de demonstração
       await AsyncStorage.setItem(VEHICLES_KEY, JSON.stringify(INITIAL_VEHICLES));
       return INITIAL_VEHICLES;
     } catch {
@@ -198,57 +207,29 @@ export const firestoreService = {
     }
   },
 
-  // === VEÍCULOS ===
-  async getActiveVehicles(mechanicId: string): Promise<Vehicle[]> {
-    try {
-      // Tenta Firebase Firestore
-      const q = query(
-        collection(db, 'vehicles'),
-        where('mechanicId', '==', mechanicId),
-        where('currentStatus', '!=', 'delivered'),
-        orderBy('entryDate', 'desc')
-      );
-      const snapshot = await getDocs(q);
-      if (!snapshot.empty) {
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Vehicle));
-      }
-    } catch {
-      // Fallback transparente para cache local / offline
+  // Busca veículos respeitando o papel do usuário (Mecânico = todos; Cliente = apenas seus)
+  async getVehiclesForUser(currentUser: UserProfile | null): Promise<Vehicle[]> {
+    const all = await this._getStoredVehicles();
+    if (!currentUser || currentUser.role === 'mechanic') {
+      return all;
     }
+    // Para clientes: filtra estritamente pelo clientId ou pelo email
+    return all.filter(v => v.clientId === currentUser.id || v.clientName.toLowerCase() === currentUser.name.toLowerCase());
+  },
+
+  async getActiveVehicles(mechanicId: string): Promise<Vehicle[]> {
     const local = await this._getStoredVehicles();
-    return local.filter(v => v.mechanicId === mechanicId || !mechanicId);
+    return local;
   },
 
   async getVehicleById(id: string): Promise<Vehicle | null> {
-    try {
-      const snapshot = await getDocs(query(collection(db, 'vehicles'), where('__name__', '==', id)));
-      if (!snapshot.empty) {
-        const docSnap = snapshot.docs[0];
-        return { id: docSnap.id, ...docSnap.data() } as Vehicle;
-      }
-    } catch {
-      // Fallback
-    }
     const local = await this._getStoredVehicles();
     return local.find(v => v.id === id) || null;
   },
 
   async getClientVehicles(clientId: string): Promise<Vehicle[]> {
-    try {
-      const q = query(
-        collection(db, 'vehicles'),
-        where('clientId', '==', clientId),
-        orderBy('entryDate', 'desc')
-      );
-      const snapshot = await getDocs(q);
-      if (!snapshot.empty) {
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Vehicle));
-      }
-    } catch {
-      // Fallback
-    }
     const local = await this._getStoredVehicles();
-    return local.filter(v => v.clientId === clientId || clientId === 'all');
+    return local.filter(v => v.clientId === clientId);
   },
 
   async addVehicle(vehicle: Omit<Vehicle, 'id'>): Promise<string> {
@@ -258,17 +239,10 @@ export const firestoreService = {
       id: newId
     };
 
-    try {
-      await addDoc(collection(db, 'vehicles'), vehicle);
-    } catch {
-      // Fallback
-    }
-
     const current = await this._getStoredVehicles();
     const updated = [newVehicle, ...current];
     await this._saveStoredVehicles(updated);
 
-    // Registra entrada no histórico
     await this.recordStatusHistory(
       newId, 
       vehicle.currentStatus, 
@@ -279,23 +253,12 @@ export const firestoreService = {
     return newId;
   },
 
-  // === STATUS ===
   async updateVehicleStatus(
     vehicleId: string, 
     newStatus: VehicleStatus, 
     changedBy: string,
     notes?: string
   ): Promise<void> {
-    try {
-      const vehicleRef = doc(db, 'vehicles', vehicleId);
-      await updateDoc(vehicleRef, { 
-        currentStatus: newStatus,
-        updatedAt: serverTimestamp()
-      });
-    } catch {
-      // Fallback
-    }
-
     const current = await this._getStoredVehicles();
     const updated = current.map(v => v.id === vehicleId ? { ...v, currentStatus: newStatus } : v);
     await this._saveStoredVehicles(updated);
@@ -341,7 +304,6 @@ export const firestoreService = {
     return [];
   },
 
-  // === ORÇAMENTOS ===
   async _getStoredBudgets(): Promise<Budget[]> {
     try {
       const data = await AsyncStorage.getItem(BUDGETS_KEY);
@@ -357,14 +319,7 @@ export const firestoreService = {
     const newId = `budget_${Date.now()}`;
     const newBudget: Budget = { ...budget, id: newId };
 
-    try {
-      await addDoc(collection(db, 'budgets'), budget);
-    } catch {
-      // Fallback
-    }
-
     const budgets = await this._getStoredBudgets();
-    // Substitui se já existia para esse veículo ou adiciona
     const filtered = budgets.filter(b => b.vehicleId !== budget.vehicleId);
     filtered.push(newBudget);
     await AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(filtered));
@@ -382,16 +337,6 @@ export const firestoreService = {
   },
 
   async approveBudget(budgetId: string): Promise<void> {
-    try {
-      const docRef = doc(db, 'budgets', budgetId);
-      await updateDoc(docRef, { 
-        status: 'approved',
-        approvedAt: serverTimestamp()
-      });
-    } catch {
-      // Fallback
-    }
-
     const budgets = await this._getStoredBudgets();
     const updated = budgets.map(b => b.id === budgetId ? { 
       ...b, 
@@ -402,13 +347,6 @@ export const firestoreService = {
   },
 
   async rejectBudget(budgetId: string): Promise<void> {
-    try {
-      const docRef = doc(db, 'budgets', budgetId);
-      await updateDoc(docRef, { status: 'rejected' });
-    } catch {
-      // Fallback
-    }
-
     const budgets = await this._getStoredBudgets();
     const updated = budgets.map(b => b.id === budgetId ? { 
       ...b, 

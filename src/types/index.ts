@@ -14,6 +14,7 @@ export interface UserProfile {
   role: UserRole;
   phone?: string;
   avatarUrl?: string;
+  password?: string;
 }
 
 export interface Vehicle {

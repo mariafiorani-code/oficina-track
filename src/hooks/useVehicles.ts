@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { firestoreService } from '../services/firestoreService';
-import { Vehicle, VehicleStatus } from '../types';
+import { Vehicle, VehicleStatus, UserProfile } from '../types';
 
-export const useVehicles = (mechanicId: string = 'mechanic_001') => {
+export const useVehicles = (currentUser: UserProfile | null) => {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [filteredVehicles, setFilteredVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
@@ -15,7 +15,8 @@ export const useVehicles = (mechanicId: string = 'mechanic_001') => {
     setLoading(true);
     setError(null);
     try {
-      const data = await firestoreService.getActiveVehicles(mechanicId);
+      // Carrega veículos estritamente de acordo com o usuário logado
+      const data = await firestoreService.getVehiclesForUser(currentUser);
       setVehicles(data);
       applyFilters(data, selectedStatus, searchQuery);
     } catch (err) {
@@ -23,7 +24,7 @@ export const useVehicles = (mechanicId: string = 'mechanic_001') => {
     } finally {
       setLoading(false);
     }
-  }, [mechanicId, selectedStatus, searchQuery]);
+  }, [currentUser, selectedStatus, searchQuery]);
 
   const applyFilters = (
     data: Vehicle[], 
@@ -47,7 +48,7 @@ export const useVehicles = (mechanicId: string = 'mechanic_001') => {
 
   useEffect(() => {
     loadVehicles();
-  }, [mechanicId]);
+  }, [currentUser?.id, currentUser?.role]);
 
   useEffect(() => {
     applyFilters(vehicles, selectedStatus, searchQuery);
