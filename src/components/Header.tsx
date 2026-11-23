@@ -18,15 +18,24 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { user } = useAuth();
 
+  const getInitials = (name?: string) => {
+    if (!name) return 'SC';
+    const parts = name.trim().split(' ');
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return name.slice(0, 2).toUpperCase();
+  };
+
   return (
     <View style={styles.container}>
-      {/* Top row: Avatar + Name/Location + Notification icon */}
+      {/* Top row: Initials Badge + Name/Location + Notification icon */}
       <View style={styles.topRow}>
         <View style={styles.userInfo}>
-          <Image 
-            source={{ uri: user?.avatarUrl || 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&q=80' }} 
-            style={styles.avatar} 
-          />
+          <View style={[
+            styles.avatarBadge, 
+            user?.role === 'mechanic' ? styles.avatarBadgeMechanic : styles.avatarBadgeClient
+          ]}>
+            <Text style={styles.avatarInitials}>{getInitials(user?.name)}</Text>
+          </View>
           <View style={styles.userTextContainer}>
             <Text style={styles.userName}>{user?.name || 'Seu Carlos'}</Text>
             <View style={styles.locationRow}>
@@ -97,12 +106,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
   },
-  avatar: {
+  avatarBadge: {
     width: 48,
     height: 48,
     borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarBadgeMechanic: {
+    backgroundColor: colors.secondary,
+    borderWidth: 2,
+    borderColor: colors.primary,
+  },
+  avatarBadgeClient: {
+    backgroundColor: colors.primary,
     borderWidth: 2,
     borderColor: colors.primaryLight,
+  },
+  avatarInitials: {
+    color: colors.white,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
   userTextContainer: {
     marginLeft: spacing.sm,

@@ -41,11 +41,9 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onPress }) =>
             style={styles.photo} 
             resizeMode="cover"
           />
-          {vehicle.photos.length > 1 && (
-            <View style={styles.photoCountBadge}>
-              <Text style={styles.photoCountText}>+{vehicle.photos.length - 1} fotos</Text>
-            </View>
-          )}
+          <View style={styles.photoBadge}>
+            <Text style={styles.photoBadgeText}>🔧 Motor / Peça Interna</Text>
+          </View>
         </View>
       )}
       
@@ -129,19 +127,22 @@ const styles = StyleSheet.create({
     height: 155,
     backgroundColor: colors.surfaceVariant,
   },
-  photoCountBadge: {
+  photoBadge: {
     position: 'absolute',
     bottom: 8,
-    right: 8,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
+    left: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
-  photoCountText: {
+  photoBadgeText: {
     color: '#FFF',
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   footer: {
     borderTopWidth: 1,

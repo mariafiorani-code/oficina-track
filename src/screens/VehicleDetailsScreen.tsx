@@ -168,33 +168,20 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
         {/* Card de Imagem Principal estilo Imagem 2 */}
         <View style={styles.imageCard}>
           {vehicle.photos && vehicle.photos.length > 0 ? (
-            <Image 
-              source={{ uri: vehicle.photos[selectedPhotoIndex] || vehicle.photos[0] }} 
-              style={styles.mainImage}
-              resizeMode="cover"
-            />
+            <View style={styles.mainPhotoWrapper}>
+              <Image 
+                source={{ uri: vehicle.photos[0] }} 
+                style={styles.mainImage}
+                resizeMode="cover"
+              />
+              <View style={styles.technicalBadge}>
+                <Text style={styles.technicalBadgeText}>🔧 Foto do Motor / Peça Interna</Text>
+              </View>
+            </View>
           ) : (
             <View style={styles.noPhotoBox}>
-              <Text style={styles.noPhotoText}>Sem fotos cadastradas</Text>
+              <Text style={styles.noPhotoText}>Sem foto técnica cadastrada</Text>
             </View>
-          )}
-
-          {/* Miniaturas de fotos */}
-          {vehicle.photos && vehicle.photos.length > 1 && (
-            <ScrollView horizontal style={styles.thumbnailRow} showsHorizontalScrollIndicator={false}>
-              {vehicle.photos.map((photo, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  onPress={() => setSelectedPhotoIndex(idx)}
-                  style={[
-                    styles.thumbnail,
-                    selectedPhotoIndex === idx && styles.thumbnailActive
-                  ]}
-                >
-                  <Image source={{ uri: photo }} style={styles.thumbnailImg} />
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
           )}
         </View>
 
@@ -239,7 +226,7 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
             onPress={() => setActiveTab('photos')}
           >
             <Text style={[styles.tabText, activeTab === 'photos' && styles.tabTextActive]}>
-              Fotos & Peças ({vehicle.photos?.length || 0})
+              Motor & Peça
             </Text>
           </TouchableOpacity>
 
@@ -312,28 +299,31 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
           <View style={styles.tabContentCard}>
             <View style={styles.photoHeaderRow}>
               <View>
-                <Text style={styles.contentHeaderTitle}>Evidências do Problema</Text>
+                <Text style={styles.contentHeaderTitle}>Foto do Motor / Peça Interna</Text>
                 <Text style={styles.contentHeaderSubtitle}>
-                  Fotos das peças antigas e defeituosas para sua segurança.
+                  Registro fotográfico das condições mecânicas internas.
                 </Text>
               </View>
               {isMechanic && (
                 <TouchableOpacity style={styles.addPhotoButton} onPress={handleAddPhoto}>
-                  <Text style={styles.addPhotoText}>+ Nova Foto</Text>
+                  <Text style={styles.addPhotoText}>Substituir Foto</Text>
                 </TouchableOpacity>
               )}
             </View>
 
-            <View style={styles.photoGrid}>
-              {vehicle.photos?.map((photo, i) => (
-                <View key={i} style={styles.photoGridItem}>
-                  <Image source={{ uri: photo }} style={styles.photoGridImg} />
-                  <Text style={styles.photoGridCaption}>
-                    {i === 0 ? 'Entrada na Oficina' : `Evidência Peça #${i}`}
-                  </Text>
+            {vehicle.photos && vehicle.photos.length > 0 ? (
+              <View style={styles.singlePhotoContainer}>
+                <Image source={{ uri: vehicle.photos[0] }} style={styles.singlePhotoLarge} resizeMode="cover" />
+                <View style={styles.singlePhotoCaptionBox}>
+                  <Text style={styles.singlePhotoCaptionTitle}>🔧 Diagnóstico Visual da Peça</Text>
+                  <Text style={styles.singlePhotoCaptionText}>{vehicle.reportedProblem}</Text>
                 </View>
-              ))}
-            </View>
+              </View>
+            ) : (
+              <View style={styles.noPhotoBox}>
+                <Text style={styles.noPhotoText}>Nenhuma foto cadastrada.</Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -510,25 +500,52 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 14,
   },
-  thumbnailRow: {
-    flexDirection: 'row',
-    marginTop: spacing.sm,
-  },
-  thumbnail: {
-    width: 60,
-    height: 60,
-    borderRadius: borderRadius.sm,
-    marginRight: spacing.sm,
-    borderWidth: 2,
-    borderColor: 'transparent',
+  mainPhotoWrapper: {
+    position: 'relative',
+    borderRadius: borderRadius.lg,
     overflow: 'hidden',
   },
-  thumbnailActive: {
-    borderColor: colors.primary,
+  technicalBadge: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
-  thumbnailImg: {
+  technicalBadgeText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  singlePhotoContainer: {
+    borderRadius: borderRadius.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceVariant,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  singlePhotoLarge: {
     width: '100%',
-    height: '100%',
+    height: 220,
+  },
+  singlePhotoCaptionBox: {
+    padding: spacing.md,
+    backgroundColor: colors.surface,
+  },
+  singlePhotoCaptionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary,
+    marginBottom: 4,
+  },
+  singlePhotoCaptionText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    lineHeight: 18,
   },
   infoCard: {
     backgroundColor: colors.surface,
@@ -731,27 +748,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.primary,
   },
-  photoGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  photoGridItem: {
-    width: '48%',
-    backgroundColor: colors.surfaceVariant,
-    borderRadius: borderRadius.md,
-    overflow: 'hidden',
-  },
-  photoGridImg: {
-    width: '100%',
-    height: 120,
-  },
-  photoGridCaption: {
-    fontSize: 11,
-    color: colors.textSecondary,
-    padding: 6,
-    fontWeight: '600',
-  },
+
   budgetStatusPill: {
     backgroundColor: colors.surfaceVariant,
     padding: spacing.sm,

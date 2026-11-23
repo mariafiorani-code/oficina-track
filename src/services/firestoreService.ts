@@ -13,11 +13,11 @@ import {
 import { db } from './firebaseConfig';
 import { Vehicle, VehicleStatus, Budget, StatusHistory, UserProfile } from '../types';
 
-const VEHICLES_KEY = '@oficina_track_vehicles_v2';
+const VEHICLES_KEY = '@oficina_track_vehicles_v3';
 const STATUS_HISTORY_KEY = '@oficina_track_status_history';
 const BUDGETS_KEY = '@oficina_track_budgets';
 
-// Fotos REAIS e correspondentes a cada modelo de veículo e suas peças danificadas
+// Fotos focadas EXCLUSIVAMENTE em motor e peças internas mecânicas (1 foto por veículo)
 const INITIAL_VEHICLES: Vehicle[] = [
   {
     id: 'veh_001',
@@ -32,9 +32,7 @@ const INITIAL_VEHICLES: Vehicle[] = [
     entryDate: new Date(Date.now() - 24 * 3600 * 1000 * 2).toISOString(),
     currentStatus: 'repairing',
     photos: [
-      // Foto fiel: Hatch compacto prata (estilo VW Gol)
-      'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80',
-      // Evidência real: Disco e pastilhas de freio desgastadas
+      // Foto 100% mecânica interna: Conjunto de freio a disco, pinça e pastilha gasta
       'https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
@@ -53,9 +51,7 @@ const INITIAL_VEHICLES: Vehicle[] = [
     entryDate: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
     currentStatus: 'waiting_part',
     photos: [
-      // Foto fiel: Picape utilitária branca de trabalho (estilo Fiat Strada)
-      'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=800&q=80',
-      // Evidência real: Bobinas de ignição e velas de motor
+      // Foto 100% mecânica interna: Cofre do motor, cabeçote, bobinas de ignição e velas
       'https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
@@ -74,9 +70,7 @@ const INITIAL_VEHICLES: Vehicle[] = [
     entryDate: new Date().toISOString(),
     currentStatus: 'budgeting',
     photos: [
-      // Foto fiel: Sedan médio moderno preto (estilo Toyota Corolla Altis)
-      'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=800&q=80',
-      // Evidência real: Troca de óleo sintético e filtro
+      // Foto 100% mecânica interna: Bloco do motor, reservatório de óleo e cabeçote em revisão
       'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
@@ -95,9 +89,7 @@ const INITIAL_VEHICLES: Vehicle[] = [
     entryDate: new Date(Date.now() - 24 * 3600 * 1000 * 3).toISOString(),
     currentStatus: 'ready',
     photos: [
-      // Foto fiel: Sedan cinza executivo (estilo Honda Civic)
-      'https://images.unsplash.com/photo-1590362891991-f776e747a588?auto=format&fit=crop&w=800&q=80',
-      // Evidência real: Radiador e mangueira de arrefecimento
+      // Foto 100% mecânica interna: Radiador, mangueiras do sistema de arrefecimento e ventoinha
       'https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',

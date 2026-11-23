@@ -16,6 +16,13 @@ export const ProfileScreen: React.FC<any> = ({ navigation }) => {
   const { user, switchRole, signOut } = useAuth();
   const isMechanic = user?.role === 'mechanic';
 
+  const getInitials = (name?: string) => {
+    if (!name) return 'SC';
+    const parts = name.trim().split(' ');
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return name.slice(0, 2).toUpperCase();
+  };
+
   const handleShowLGPD = () => {
     Alert.alert(
       'Cuidados Éticos e LGPD (Aula 11)',
@@ -58,10 +65,12 @@ export const ProfileScreen: React.FC<any> = ({ navigation }) => {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* User Card no estilo da Imagem 2 */}
         <View style={styles.profileHeaderCard}>
-          <Image 
-            source={{ uri: user?.avatarUrl || 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&q=80' }} 
-            style={styles.avatar} 
-          />
+          <View style={[
+            styles.avatarBadge,
+            isMechanic ? styles.avatarBadgeMechanic : styles.avatarBadgeClient
+          ]}>
+            <Text style={styles.avatarInitials}>{getInitials(user?.name)}</Text>
+          </View>
           <View style={styles.profileInfo}>
             <Text style={styles.profileName}>{user?.name}</Text>
             <Text style={styles.profileEmail}>{user?.email}</Text>
@@ -224,12 +233,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  avatar: {
+  avatarBadge: {
     width: 64,
     height: 64,
     borderRadius: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarBadgeMechanic: {
+    backgroundColor: colors.secondary,
     borderWidth: 2,
     borderColor: colors.primary,
+  },
+  avatarBadgeClient: {
+    backgroundColor: colors.primary,
+    borderWidth: 2,
+    borderColor: colors.primaryLight,
+  },
+  avatarInitials: {
+    color: colors.white,
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
   profileInfo: {
     marginLeft: spacing.md,

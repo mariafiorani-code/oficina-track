@@ -162,6 +162,15 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
               <Text style={styles.sectionTitle}>
                 {isMechanic ? 'Veículos no Pátio' : 'Seus Veículos em Serviço'}
               </Text>
+              {isMechanic && (
+                <TouchableOpacity
+                  style={styles.addVehicleHeaderBtn}
+                  onPress={() => navigation.navigate('AddVehicle')}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.addVehicleHeaderBtnText}>+ Novo Veículo</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         }
@@ -202,7 +211,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: spacing.md,
-    paddingBottom: 90,
+    paddingBottom: 130,
   },
   listHeaderArea: {
     paddingTop: spacing.md,
@@ -366,24 +375,38 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
   },
+  addVehicleHeaderBtn: {
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  addVehicleHeaderBtnText: {
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
   loader: {
     marginTop: 40,
   },
   fab: {
     position: 'absolute',
     right: 20,
-    bottom: 25,
+    bottom: 90,
     backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
     paddingHorizontal: 18,
     borderRadius: borderRadius.full,
-    elevation: 6,
+    elevation: 8,
     shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
+    zIndex: 999,
   },
   fabIcon: {
     fontSize: 22,

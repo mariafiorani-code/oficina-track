@@ -22,7 +22,6 @@ export const MECHANIC_PROFILE: UserProfile = {
   email: 'carlos@oficinatrack.com.br',
   role: 'mechanic',
   phone: '(11) 98888-7766',
-  avatarUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&q=80',
 };
 
 export const INITIAL_CLIENTS: UserProfile[] = [
@@ -33,7 +32,6 @@ export const INITIAL_CLIENTS: UserProfile[] = [
     password: '123456',
     role: 'client',
     phone: '(11) 98765-4321',
-    avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80',
   },
   {
     id: 'client_002',
@@ -42,7 +40,6 @@ export const INITIAL_CLIENTS: UserProfile[] = [
     password: '123456',
     role: 'client',
     phone: '(11) 91234-5678',
-    avatarUrl: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=400&q=80',
   },
   {
     id: 'client_003',
@@ -51,7 +48,6 @@ export const INITIAL_CLIENTS: UserProfile[] = [
     password: '123456',
     role: 'client',
     phone: '(11) 99887-1122',
-    avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&q=80',
   },
   {
     id: 'client_004',
@@ -60,7 +56,6 @@ export const INITIAL_CLIENTS: UserProfile[] = [
     password: '123456',
     role: 'client',
     phone: '(11) 97766-5544',
-    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
   },
 ];
 
@@ -150,7 +145,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       password: password.trim(),
       phone: phone.trim() || '(11) 99999-9999',
       role: 'client',
-      avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80',
     };
 
     const updated = [...clientAccounts, newClient];

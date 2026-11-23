@@ -30,8 +30,8 @@ export const AddVehicleScreen: React.FC<any> = ({ navigation }) => {
 
   const handlePickPhoto = () => {
     Alert.alert(
-      'Foto do Veículo na Entrada',
-      'Como deseja registrar a foto?',
+      'Foto do Motor / Peça com Defeito',
+      'Como deseja registrar a foto da peça/motor?',
       [
         {
           text: 'Câmera (Tirar Foto)',
@@ -128,9 +128,9 @@ export const AddVehicleScreen: React.FC<any> = ({ navigation }) => {
             <Image source={{ uri: photoUri }} style={styles.uploadedPhoto} />
           ) : (
             <View style={styles.photoPlaceholder}>
-              <Text style={styles.cameraIcon}>📸</Text>
-              <Text style={styles.photoUploadTitle}>Fotografar Carro na Entrada</Text>
-              <Text style={styles.photoUploadSubtitle}>Toque para usar a câmera ou galeria</Text>
+              <Text style={styles.cameraIcon}>🔧</Text>
+              <Text style={styles.photoUploadTitle}>Fotografar Motor / Peça Interna</Text>
+              <Text style={styles.photoUploadSubtitle}>Toque para registrar a foto técnica do defeito (1 foto)</Text>
             </View>
           )}
         </TouchableOpacity>
