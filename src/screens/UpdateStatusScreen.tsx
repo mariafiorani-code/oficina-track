@@ -74,7 +74,7 @@ export const UpdateStatusScreen: React.FC<UpdateStatusScreenProps> = ({ route, n
 
       const vehicle = await firestoreService.getVehicleById(vehicleId);
       if (vehicle) {
-        await notificationService.sendStatusChangeNotification(vehicle, selectedStatus);
+        await notificationService.notifyClientStatusChanged(vehicle, selectedStatus);
       }
 
       Alert.alert(

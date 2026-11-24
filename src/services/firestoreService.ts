@@ -258,6 +258,12 @@ export const firestoreService = {
     await this.recordStatusHistory(vehicleId, newStatus, changedBy, notes);
   },
 
+  async updateVehiclePhoto(vehicleId: string, photoUri: string): Promise<void> {
+    const current = await this._getStoredVehicles();
+    const updated = current.map(v => v.id === vehicleId ? { ...v, photos: [photoUri] } : v);
+    await this._saveStoredVehicles(updated);
+  },
+
   async recordStatusHistory(
     vehicleId: string, 
     status: VehicleStatus, 

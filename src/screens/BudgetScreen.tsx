@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing, borderRadius } from '../theme/colors';
 import { firestoreService } from '../services/firestoreService';
+import { notificationService } from '../services/notificationService';
 import { BudgetItem as BudgetItemComponent } from '../components/BudgetItem';
 import { LargeButton } from '../components/LargeButton';
 import { BudgetItem } from '../types';
@@ -99,6 +100,12 @@ export const BudgetScreen: React.FC<BudgetScreenProps> = ({ route, navigation })
         'mechanic_001',
         `Orçamento gerado: R$ ${grandTotal.toFixed(2).replace('.', ',')}`
       );
+
+      // Notifica o cliente em tempo real
+      const vehicle = await firestoreService.getVehicleById(vehicleId);
+      if (vehicle) {
+        await notificationService.notifyClientBudgetCreated(vehicle, grandTotal);
+      }
 
       Alert.alert(
         'Orçamento Enviado! 💰',

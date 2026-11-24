@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import { 
   View, 
   Text, 
@@ -9,12 +9,36 @@ import {
   Alert 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { colors, spacing, borderRadius } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
+import { NotificationsModal } from '../components/NotificationsModal';
+import { notificationService, AppNotification } from '../services/notificationService';
 
 export const ProfileScreen: React.FC<any> = ({ navigation }) => {
   const { user, switchRole, signOut } = useAuth();
   const isMechanic = user?.role === 'mechanic';
+
+  const [notificationsVisible, setNotificationsVisible] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+
+  const loadNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const list = await notificationService.getNotificationsForUser(user);
+      setNotifications(list);
+      setUnreadNotifCount(list.filter(n => !n.read).length);
+    } catch (e) {
+      console.error('Erro ao carregar notificações:', e);
+    }
+  }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadNotifications();
+    }, [loadNotifications])
+  );
 
   const getInitials = (name?: string) => {
     if (!name) return 'SC';
@@ -108,16 +132,30 @@ export const ProfileScreen: React.FC<any> = ({ navigation }) => {
 
           <TouchableOpacity 
             style={styles.menuItem}
-            onPress={() => Alert.alert('Notificações', 'Você está com todas as notificações em tempo real ativadas.')}
+            onPress={() => setNotificationsVisible(true)}
             activeOpacity={0.7}
           >
             <View style={styles.menuItemLeft}>
               <View style={styles.menuIconBox}>
                 <Text style={styles.menuIcon}>🔔</Text>
               </View>
-              <Text style={styles.menuItemTitle}>Notificações do App</Text>
+              <View>
+                <Text style={styles.menuItemTitle}>Notificações do App</Text>
+                <Text style={styles.menuItemSub}>
+                  {unreadNotifCount > 0 
+                    ? `${unreadNotifCount} nova(s) atualização(ões)` 
+                    : 'Histórico de avisos e orçamentos'}
+                </Text>
+              </View>
             </View>
-            <Text style={styles.chevron}>›</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {unreadNotifCount > 0 && (
+                <View style={[styles.badgePill, { backgroundColor: colors.error, marginRight: 8 }]}>
+                  <Text style={styles.badgePillText}>{unreadNotifCount}</Text>
+                </View>
+              )}
+              <Text style={styles.chevron}>›</Text>
+            </View>
           </TouchableOpacity>
 
           <View style={styles.divider} />
@@ -193,6 +231,20 @@ export const ProfileScreen: React.FC<any> = ({ navigation }) => {
           </Text>
         </View>
       </ScrollView>
+
+      {/* Modal de Notificações em Tempo Real */}
+      <NotificationsModal
+        visible={notificationsVisible}
+        onClose={() => {
+          setNotificationsVisible(false);
+          loadNotifications();
+        }}
+        notifications={notifications}
+        onRefresh={loadNotifications}
+        onSelectVehicle={(vehicleId) => {
+          navigation.navigate('VehicleDetails', { vehicleId });
+        }}
+      />
     </SafeAreaView>
   );
 };
@@ -353,5 +405,17 @@ const styles = StyleSheet.create({
   footerNoteText: {
     fontSize: 12,
     color: colors.textMuted,
+  },
+  badgePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  badgePillText: {
+    fontSize: 11,
+    color: '#FFF',
+    fontWeight: '800',
   },
 });

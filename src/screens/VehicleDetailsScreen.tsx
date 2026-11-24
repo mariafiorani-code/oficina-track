@@ -17,6 +17,7 @@ import { BudgetItem } from '../components/BudgetItem';
 import { LargeButton } from '../components/LargeButton';
 import { firestoreService } from '../services/firestoreService';
 import { storageService } from '../services/storageService';
+import { notificationService } from '../services/notificationService';
 import { useAuth } from '../context/AuthContext';
 import { 
   Vehicle, 
@@ -65,9 +66,14 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
   }, [navigation, vehicleId]);
 
   const handleApproveBudget = async () => {
-    if (!budget) return;
+    if (!budget || !vehicle) return;
     try {
       await firestoreService.approveBudget(budget.id);
+      await notificationService.notifyMechanicBudgetApproved(
+        vehicle, 
+        budget.totalAmount, 
+        user?.name || vehicle.clientName
+      );
       Alert.alert('Sucesso! 🎉', 'Orçamento aprovado. Seu Carlos foi notificado e iniciará o reparo.');
       loadVehicleData();
     } catch (e) {
@@ -76,7 +82,7 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
   };
 
   const handleRejectBudget = async () => {
-    if (!budget) return;
+    if (!budget || !vehicle) return;
     Alert.alert(
       'Recusar Orçamento',
       'Deseja realmente recusar este orçamento? Seu Carlos entrará em contato para alinhar detalhes.',
@@ -87,6 +93,10 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
           style: 'destructive',
           onPress: async () => {
             await firestoreService.rejectBudget(budget.id);
+            await notificationService.notifyMechanicBudgetRejected(
+              vehicle, 
+              user?.name || vehicle.clientName
+            );
             loadVehicleData();
           }
         }
@@ -96,17 +106,18 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
 
   const handleAddPhoto = async () => {
     Alert.alert(
-      'Anexar Foto da Peça / Problema',
-      'Como deseja capturar a imagem?',
+      'Alterar Foto da Peça / Motor',
+      'Como deseja registrar a nova foto técnica?',
       [
         {
           text: 'Câmera (Tirar Foto)',
           onPress: async () => {
             const uri = await storageService.takePhoto();
             if (uri && vehicle) {
-              const updatedPhotos = [...(vehicle.photos || []), uri];
-              setVehicle({ ...vehicle, photos: updatedPhotos });
-              Alert.alert('Foto anexada!', 'Foto adicionada à galeria do veículo.');
+              await firestoreService.updateVehiclePhoto(vehicle.id, uri);
+              setVehicle({ ...vehicle, photos: [uri] });
+              await notificationService.notifyClientPhotoUpdated(vehicle);
+              Alert.alert('Foto Atualizada! 📸', 'A foto da peça/motor foi salva no cadastro do veículo.');
             }
           }
         },
@@ -115,9 +126,28 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
           onPress: async () => {
             const uri = await storageService.pickImage();
             if (uri && vehicle) {
-              const updatedPhotos = [...(vehicle.photos || []), uri];
-              setVehicle({ ...vehicle, photos: updatedPhotos });
-              Alert.alert('Foto anexada!', 'Foto adicionada à galeria do veículo.');
+              await firestoreService.updateVehiclePhoto(vehicle.id, uri);
+              setVehicle({ ...vehicle, photos: [uri] });
+              await notificationService.notifyClientPhotoUpdated(vehicle);
+              Alert.alert('Foto Atualizada! 📸', 'A foto da peça/motor foi salva no cadastro do veículo.');
+            }
+          }
+        },
+        {
+          text: 'Exemplo (Peça/Motor)',
+          onPress: async () => {
+            const samplePhotos = [
+              'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=80',
+              'https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80',
+              'https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=800&q=80',
+              'https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=800&q=80',
+            ];
+            const nextPhoto = samplePhotos.find(p => p !== vehicle?.photos?.[0]) || samplePhotos[0];
+            if (vehicle) {
+              await firestoreService.updateVehiclePhoto(vehicle.id, nextPhoto);
+              setVehicle({ ...vehicle, photos: [nextPhoto] });
+              await notificationService.notifyClientPhotoUpdated(vehicle);
+              Alert.alert('Foto Atualizada! 📸', 'Nova foto do motor/peça atribuída com sucesso.');
             }
           }
         },
@@ -177,11 +207,26 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
               <View style={styles.technicalBadge}>
                 <Text style={styles.technicalBadgeText}>🔧 Foto do Motor / Peça Interna</Text>
               </View>
+              {isMechanic && (
+                <TouchableOpacity 
+                  style={styles.changePhotoBtnOverlay}
+                  onPress={handleAddPhoto}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.changePhotoBtnText}>📷 Alterar Foto da Peça</Text>
+                </TouchableOpacity>
+              )}
             </View>
           ) : (
-            <View style={styles.noPhotoBox}>
-              <Text style={styles.noPhotoText}>Sem foto técnica cadastrada</Text>
-            </View>
+            <TouchableOpacity 
+              style={styles.noPhotoBox}
+              onPress={isMechanic ? handleAddPhoto : undefined}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.noPhotoText}>
+                {isMechanic ? '📷 Toque aqui para adicionar a foto do motor/peça' : 'Sem foto técnica cadastrada'}
+              </Text>
+            </TouchableOpacity>
           )}
         </View>
 
@@ -520,6 +565,25 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 12,
     fontWeight: '700',
+  },
+  changePhotoBtnOverlay: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: borderRadius.full,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+  },
+  changePhotoBtnText: {
+    color: colors.white,
+    fontSize: 12,
+    fontWeight: '800',
   },
   singlePhotoContainer: {
     borderRadius: borderRadius.lg,

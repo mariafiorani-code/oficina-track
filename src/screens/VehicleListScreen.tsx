@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import { 
   View, 
   Text, 
@@ -11,9 +11,12 @@ import {
   ImageBackground
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { colors, spacing, borderRadius } from '../theme/colors';
 import { VehicleCard } from '../components/VehicleCard';
 import { Header } from '../components/Header';
+import { NotificationsModal } from '../components/NotificationsModal';
+import { notificationService, AppNotification } from '../services/notificationService';
 import { useVehicles } from '../hooks/useVehicles';
 import { useAuth } from '../context/AuthContext';
 import { VehicleStatus, STATUS_LABELS, STATUS_ICONS } from '../types';
@@ -32,7 +35,7 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
   
   const { 
     vehicles, 
-    allVehicles,
+    allVehicles, 
     loading, 
     error, 
     refetch,
@@ -41,6 +44,31 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
     searchQuery,
     setSearchQuery 
   } = useVehicles(user);
+
+  const [notificationsVisible, setNotificationsVisible] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+
+  const loadNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const list = await notificationService.getNotificationsForUser(user);
+      setNotifications(list);
+      setUnreadNotifCount(list.filter(n => !n.read).length);
+    } catch (e) {
+      console.error('Erro ao carregar notificações:', e);
+    }
+  }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadNotifications();
+    }, [loadNotifications])
+  );
+
+  const handleRefresh = async () => {
+    await Promise.all([refetch(), loadNotifications()]);
+  };
 
   const isMechanic = user?.role === 'mechanic';
 
@@ -54,10 +82,8 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
       <Header
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        onNotificationPress={() => {
-          // Navegação ou alerta de notificações
-        }}
-        unreadCount={readyCount > 0 ? readyCount : 1}
+        onNotificationPress={() => setNotificationsVisible(true)}
+        unreadCount={unreadNotifCount}
       />
 
       <FlatList
@@ -73,7 +99,7 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
         refreshControl={
           <RefreshControl 
             refreshing={loading} 
-            onRefresh={refetch} 
+            onRefresh={handleRefresh} 
             colors={[colors.primary]} 
           />
         }
@@ -200,6 +226,20 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
           <Text style={styles.fabText}>Novo Carro</Text>
         </TouchableOpacity>
       )}
+
+      {/* Modal de Notificações em Tempo Real */}
+      <NotificationsModal
+        visible={notificationsVisible}
+        onClose={() => {
+          setNotificationsVisible(false);
+          loadNotifications();
+        }}
+        notifications={notifications}
+        onRefresh={loadNotifications}
+        onSelectVehicle={(vehicleId) => {
+          navigation.navigate('VehicleDetails', { vehicleId });
+        }}
+      />
     </SafeAreaView>
   );
 };
