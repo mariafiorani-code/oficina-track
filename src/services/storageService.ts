@@ -15,6 +15,9 @@ const uriToBlob = (uri: string): Promise<Blob> => {
   });
 };
 
+// Evita tentativas repetidas caso o bucket do Firebase Storage (plano Blaze) não esteja provisionado
+let storageUnavailable = false;
+
 export const storageService = {
   // Solicita permissão e abre a galeria para selecionar imagens
   async pickImage(): Promise<string | null> {
@@ -80,7 +83,7 @@ export const storageService = {
       return uri;
     }
 
-    if (!isFirebaseConfigured) {
+    if (!isFirebaseConfigured || storageUnavailable) {
       return uri;
     }
 
@@ -98,8 +101,8 @@ export const storageService = {
       );
 
       return await Promise.race([uploadTask, timeoutTask]);
-    } catch (error) {
-      console.warn('Fallback local no Storage:', error);
+    } catch {
+      storageUnavailable = true;
       return uri;
     }
   },

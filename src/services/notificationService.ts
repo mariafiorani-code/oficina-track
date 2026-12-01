@@ -103,12 +103,16 @@ export const notificationService = {
 
     try {
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', {
-          name: 'Atualizações OficinaTrack',
-          importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 250, 250, 250],
-          lightColor: '#1E6FFB',
-        });
+        try {
+          await Notifications.setNotificationChannelAsync('default', {
+            name: 'Atualizações OficinaTrack',
+            importance: Notifications.AndroidImportance.MAX,
+            vibrationPattern: [0, 250, 250, 250],
+            lightColor: '#1E6FFB',
+          });
+        } catch {
+          // Alguns ambientes do Expo Go no Android rejeitam setNotificationChannelAsync sem projeto nativo
+        }
       }
 
       const { status: existingStatus } = await Notifications.getPermissionsAsync();
@@ -118,11 +122,7 @@ export const notificationService = {
         finalStatus = status;
       }
 
-      if (finalStatus !== 'granted') {
-        return null;
-      }
-
-      if (!Device.isDevice) {
+      if (finalStatus !== 'granted' || !Device.isDevice) {
         return null;
       }
 
@@ -136,14 +136,14 @@ export const notificationService = {
             { pushToken: token, updatedAt: new Date().toISOString() },
             { merge: true }
           );
-        } catch (err) {
-          console.warn('Não foi possível salvar pushToken no Firestore:', err);
+        } catch {
+          // Silencioso caso usuário ainda não tenha permissão de escrita
         }
       }
 
       return token;
-    } catch (error) {
-      console.warn('Expo Push Token indisponível neste ambiente:', error);
+    } catch {
+      // No Expo Go SDK 53+, Push Token remoto requer build de desenvolvimento/EAS; notificações locais e em tempo real continuam funcionando
       return null;
     }
   },

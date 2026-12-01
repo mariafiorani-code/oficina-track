@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   ScrollView,
   RefreshControl,
-  ImageBackground
+  Image
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -127,11 +127,12 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
             </View>
 
             {/* Hero Card Banner inspirado na Imagem 2 ("Grab Your Vehicle Parts") */}
-            <ImageBackground
-              source={{ uri: 'https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=800&q=80' }}
-              style={styles.heroBanner}
-              imageStyle={{ borderRadius: borderRadius.xl }}
-            >
+            <View style={styles.heroBanner}>
+              <Image
+                source={{ uri: 'https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=800&q=80' }}
+                style={[StyleSheet.absoluteFillObject, { borderRadius: borderRadius.xl }]}
+                resizeMode="cover"
+              />
               <View style={styles.heroOverlay}>
                 <View style={styles.heroBadge}>
                   <Text style={styles.heroBadgeText}>OFICINA DO CARLOS</Text>
@@ -145,7 +146,7 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
                   Atualizações fotográficas e aprovação digital de orçamentos.
                 </Text>
               </View>
-            </ImageBackground>
+            </View>
 
             {/* Categorias / Etapas no estilo circular / pill da Imagem 2 */}
             <View style={styles.categorySection}>

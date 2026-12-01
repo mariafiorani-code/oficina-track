@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ImageBackground, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing, borderRadius } from '../theme/colors';
 import { LargeButton } from '../components/LargeButton';
@@ -42,11 +42,12 @@ export const OnboardingScreen: React.FC<any> = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <ImageBackground
-        source={{ uri: slide.image }}
-        style={styles.backgroundImage}
-        resizeMode="cover"
-      >
+      <View style={styles.backgroundImage}>
+        <Image
+          source={{ uri: slide.image }}
+          style={StyleSheet.absoluteFillObject}
+          resizeMode="cover"
+        />
         <View style={styles.overlay} />
 
         <SafeAreaView style={styles.content}>
@@ -90,7 +91,7 @@ export const OnboardingScreen: React.FC<any> = ({ navigation }) => {
             />
           </View>
         </SafeAreaView>
-      </ImageBackground>
+      </View>
     </View>
   );
 };

@@ -1,7 +1,9 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
+import * as firebaseAuth from 'firebase/auth';
 import { getStorage } from 'firebase/storage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 // Credenciais reais do projeto OficinaTrack no Firebase Console
 const firebaseConfig = {
@@ -21,8 +23,27 @@ export const isFirebaseConfigured: boolean =
   !firebaseConfig.apiKey.includes('SUA_API_KEY') &&
   !firebaseConfig.apiKey.includes('COLE_SUA');
 
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+const isNewApp = getApps().length === 0;
+const app = isNewApp ? initializeApp(firebaseConfig) : getApp();
+
+// Configura persistência nativa com AsyncStorage no React Native para eliminar warning do Firebase Auth
+let authInstance: firebaseAuth.Auth;
+const getRNPersistence = (firebaseAuth as unknown as {
+  getReactNativePersistence?: (storage: typeof AsyncStorage) => firebaseAuth.Persistence;
+}).getReactNativePersistence;
+
+if (isNewApp && Platform.OS !== 'web' && typeof getRNPersistence === 'function') {
+  try {
+    authInstance = firebaseAuth.initializeAuth(app, {
+      persistence: getRNPersistence(AsyncStorage),
+    });
+  } catch {
+    authInstance = firebaseAuth.getAuth(app);
+  }
+} else {
+  authInstance = firebaseAuth.getAuth(app);
+}
 
 export const db = getFirestore(app);
-export const auth = getAuth(app);
+export const auth = authInstance;
 export const storage = getStorage(app);
