@@ -1,16 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { 
-  collection, 
-  getDocs, 
-  addDoc, 
-  updateDoc, 
-  doc, 
-  query, 
-  where, 
-  orderBy, 
-  serverTimestamp 
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  query,
+  where,
+  orderBy,
 } from 'firebase/firestore';
-import { db } from './firebaseConfig';
+import { db, isFirebaseConfigured } from './firebaseConfig';
+import { storageService } from './storageService';
 import { Vehicle, VehicleStatus, Budget, StatusHistory, UserProfile } from '../types';
 
 const VEHICLES_KEY = '@oficina_track_vehicles_v3';
@@ -32,7 +35,6 @@ const INITIAL_VEHICLES: Vehicle[] = [
     entryDate: new Date(Date.now() - 24 * 3600 * 1000 * 2).toISOString(),
     currentStatus: 'repairing',
     photos: [
-      // Foto 100% mecânica interna: Conjunto de freio a disco, pinça e pastilha gasta
       'https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
@@ -51,7 +53,6 @@ const INITIAL_VEHICLES: Vehicle[] = [
     entryDate: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
     currentStatus: 'waiting_part',
     photos: [
-      // Foto 100% mecânica interna: Cofre do motor, cabeçote, bobinas de ignição e velas
       'https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
@@ -70,7 +71,6 @@ const INITIAL_VEHICLES: Vehicle[] = [
     entryDate: new Date().toISOString(),
     currentStatus: 'budgeting',
     photos: [
-      // Foto 100% mecânica interna: Bloco do motor, reservatório de óleo e cabeçote em revisão
       'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
@@ -89,7 +89,6 @@ const INITIAL_VEHICLES: Vehicle[] = [
     entryDate: new Date(Date.now() - 24 * 3600 * 1000 * 3).toISOString(),
     currentStatus: 'ready',
     photos: [
-      // Foto 100% mecânica interna: Radiador, mangueiras do sistema de arrefecimento e ventoinha
       'https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=800&q=80'
     ],
     mechanicId: 'mechanic_001',
@@ -177,7 +176,48 @@ const INITIAL_BUDGETS: Budget[] = [
   }
 ];
 
+const filterVehiclesByUser = (all: Vehicle[], currentUser: UserProfile | null): Vehicle[] => {
+  if (!currentUser || currentUser.role === 'mechanic') {
+    return all;
+  }
+  return all.filter(
+    v =>
+      v.clientId === currentUser.id ||
+      v.clientName.toLowerCase() === currentUser.name.toLowerCase()
+  );
+};
+
+let seedPromise: Promise<void> | null = null;
+
 export const firestoreService = {
+  // Semeia veículos e orçamentos iniciais no Firestore caso o banco ainda esteja vazio
+  async ensureFirestoreSeeded(): Promise<void> {
+    if (!isFirebaseConfigured) return;
+    if (seedPromise) return seedPromise;
+
+    seedPromise = (async () => {
+      try {
+        const snap = await getDocs(collection(db, 'vehicles'));
+        if (snap.empty) {
+          const batch = writeBatch(db);
+          for (const v of INITIAL_VEHICLES) {
+            batch.set(doc(db, 'vehicles', v.id), v);
+          }
+          for (const b of INITIAL_BUDGETS) {
+            batch.set(doc(db, 'budgets', b.id), b);
+          }
+          await batch.commit();
+        }
+      } catch (error) {
+        console.warn('Não foi possível semear dados iniciais no Firestore:', error);
+      } finally {
+        seedPromise = null;
+      }
+    })();
+
+    return seedPromise;
+  },
+
   async _getStoredVehicles(): Promise<Vehicle[]> {
     try {
       const data = await AsyncStorage.getItem(VEHICLES_KEY);
@@ -201,44 +241,111 @@ export const firestoreService = {
 
   // Busca veículos respeitando o papel do usuário (Mecânico = todos; Cliente = apenas seus)
   async getVehiclesForUser(currentUser: UserProfile | null): Promise<Vehicle[]> {
-    const all = await this._getStoredVehicles();
-    if (!currentUser || currentUser.role === 'mechanic') {
-      return all;
+    if (isFirebaseConfigured) {
+      try {
+        await this.ensureFirestoreSeeded();
+        const q = query(collection(db, 'vehicles'), orderBy('entryDate', 'desc'));
+        const snap = await getDocs(q);
+        const all = snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Vehicle, 'id'>) }));
+        await this._saveStoredVehicles(all);
+        return filterVehiclesByUser(all, currentUser);
+      } catch (error) {
+        console.warn('Firestore getVehiclesForUser fallback para cache local:', error);
+      }
     }
-    // Para clientes: filtra estritamente pelo clientId ou pelo email
-    return all.filter(v => v.clientId === currentUser.id || v.clientName.toLowerCase() === currentUser.name.toLowerCase());
+
+    const local = await this._getStoredVehicles();
+    return filterVehiclesByUser(local, currentUser);
   },
 
-  async getActiveVehicles(mechanicId: string): Promise<Vehicle[]> {
-    const local = await this._getStoredVehicles();
-    return local;
+  // Escuta veículos em tempo real no Firestore (atualiza automaticamente entre aparelhos)
+  subscribeToVehicles(
+    currentUser: UserProfile | null,
+    onUpdate: (vehicles: Vehicle[]) => void
+  ): () => void {
+    if (!isFirebaseConfigured) {
+      return () => {};
+    }
+
+    const q = query(collection(db, 'vehicles'), orderBy('entryDate', 'desc'));
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        if (snapshot.empty) return;
+        const all = snapshot.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Vehicle, 'id'>) }));
+        this._saveStoredVehicles(all);
+        onUpdate(filterVehiclesByUser(all, currentUser));
+      },
+      (error) => {
+        console.warn('Erro no listener de veículos Firestore:', error);
+      }
+    );
+  },
+
+  async getActiveVehicles(_mechanicId: string): Promise<Vehicle[]> {
+    return this.getVehiclesForUser(null);
   },
 
   async getVehicleById(id: string): Promise<Vehicle | null> {
+    if (isFirebaseConfigured) {
+      try {
+        const snap = await getDoc(doc(db, 'vehicles', id));
+        if (snap.exists()) {
+          return { id: snap.id, ...(snap.data() as Omit<Vehicle, 'id'>) };
+        }
+      } catch (error) {
+        console.warn('Firestore getVehicleById fallback local:', error);
+      }
+    }
+
     const local = await this._getStoredVehicles();
     return local.find(v => v.id === id) || null;
   },
 
   async getClientVehicles(clientId: string): Promise<Vehicle[]> {
+    if (isFirebaseConfigured) {
+      try {
+        const q = query(collection(db, 'vehicles'), where('clientId', '==', clientId));
+        const snap = await getDocs(q);
+        return snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Vehicle, 'id'>) }));
+      } catch (error) {
+        console.warn('Firestore getClientVehicles fallback local:', error);
+      }
+    }
+
     const local = await this._getStoredVehicles();
     return local.filter(v => v.clientId === clientId);
   },
 
   async addVehicle(vehicle: Omit<Vehicle, 'id'>): Promise<string> {
     const newId = `veh_${Date.now()}`;
+
+    // Faz upload das fotos locais para o Firebase Storage antes de salvar no Firestore
+    const uploadedPhotos = vehicle.photos?.length
+      ? await storageService.uploadVehiclePhotos(newId, vehicle.photos)
+      : [];
+
     const newVehicle: Vehicle = {
       ...vehicle,
+      photos: uploadedPhotos,
       id: newId
     };
 
     const current = await this._getStoredVehicles();
-    const updated = [newVehicle, ...current];
-    await this._saveStoredVehicles(updated);
+    await this._saveStoredVehicles([newVehicle, ...current]);
+
+    if (isFirebaseConfigured) {
+      try {
+        await setDoc(doc(db, 'vehicles', newId), newVehicle);
+      } catch (error) {
+        console.warn('Erro ao salvar veículo no Firestore:', error);
+      }
+    }
 
     await this.recordStatusHistory(
-      newId, 
-      vehicle.currentStatus, 
-      vehicle.mechanicId, 
+      newId,
+      vehicle.currentStatus,
+      vehicle.mechanicId,
       'Veículo deu entrada na oficina.'
     );
 
@@ -246,8 +353,8 @@ export const firestoreService = {
   },
 
   async updateVehicleStatus(
-    vehicleId: string, 
-    newStatus: VehicleStatus, 
+    vehicleId: string,
+    newStatus: VehicleStatus,
     changedBy: string,
     notes?: string
   ): Promise<void> {
@@ -255,19 +362,40 @@ export const firestoreService = {
     const updated = current.map(v => v.id === vehicleId ? { ...v, currentStatus: newStatus } : v);
     await this._saveStoredVehicles(updated);
 
+    if (isFirebaseConfigured) {
+      try {
+        await updateDoc(doc(db, 'vehicles', vehicleId), { currentStatus: newStatus });
+      } catch (error) {
+        console.warn('Erro ao atualizar status no Firestore:', error);
+      }
+    }
+
     await this.recordStatusHistory(vehicleId, newStatus, changedBy, notes);
   },
 
-  async updateVehiclePhoto(vehicleId: string, photoUri: string): Promise<void> {
+  async updateVehiclePhoto(vehicleId: string, photoUri: string): Promise<string> {
+    const storagePath = `vehicles/${vehicleId}/part_${Date.now()}.jpg`;
+    const finalUri = await storageService.uploadImage(photoUri, storagePath);
+
     const current = await this._getStoredVehicles();
-    const updated = current.map(v => v.id === vehicleId ? { ...v, photos: [photoUri] } : v);
+    const updated = current.map(v => v.id === vehicleId ? { ...v, photos: [finalUri] } : v);
     await this._saveStoredVehicles(updated);
+
+    if (isFirebaseConfigured) {
+      try {
+        await updateDoc(doc(db, 'vehicles', vehicleId), { photos: [finalUri] });
+      } catch (error) {
+        console.warn('Erro ao atualizar foto no Firestore:', error);
+      }
+    }
+
+    return finalUri;
   },
 
   async recordStatusHistory(
-    vehicleId: string, 
-    status: VehicleStatus, 
-    changedBy: string, 
+    vehicleId: string,
+    status: VehicleStatus,
+    changedBy: string,
     notes?: string
   ): Promise<void> {
     const historyItem: StatusHistory = {
@@ -285,11 +413,30 @@ export const firestoreService = {
       list.unshift(historyItem);
       await AsyncStorage.setItem(STATUS_HISTORY_KEY, JSON.stringify(list));
     } catch (e) {
-      console.error('Erro ao salvar histórico de status', e);
+      console.error('Erro ao salvar histórico de status local', e);
+    }
+
+    if (isFirebaseConfigured) {
+      try {
+        await setDoc(doc(db, 'statusHistory', historyItem.id), historyItem);
+      } catch (error) {
+        console.warn('Erro ao gravar histórico no Firestore:', error);
+      }
     }
   },
 
   async getStatusHistory(vehicleId: string): Promise<StatusHistory[]> {
+    if (isFirebaseConfigured) {
+      try {
+        const q = query(collection(db, 'statusHistory'), where('vehicleId', '==', vehicleId));
+        const snap = await getDocs(q);
+        const list = snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<StatusHistory, 'id'>) }));
+        return list.sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+      } catch (error) {
+        console.warn('Firestore getStatusHistory fallback local:', error);
+      }
+    }
+
     try {
       const historyData = await AsyncStorage.getItem(STATUS_HISTORY_KEY);
       if (historyData) {
@@ -322,10 +469,38 @@ export const firestoreService = {
     filtered.push(newBudget);
     await AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(filtered));
 
+    if (isFirebaseConfigured) {
+      try {
+        // Remove orçamentos anteriores do mesmo veículo no Firestore ou grava o novo
+        const existingQ = query(collection(db, 'budgets'), where('vehicleId', '==', budget.vehicleId));
+        const existingSnap = await getDocs(existingQ);
+        const batch = writeBatch(db);
+        existingSnap.docs.forEach(d => batch.delete(d.ref));
+        batch.set(doc(db, 'budgets', newId), newBudget);
+        await batch.commit();
+      } catch (error) {
+        console.warn('Erro ao salvar orçamento no Firestore:', error);
+      }
+    }
+
     return newId;
   },
 
   async getBudgetByVehicle(vehicleId: string): Promise<Budget | null> {
+    if (isFirebaseConfigured) {
+      try {
+        await this.ensureFirestoreSeeded();
+        const q = query(collection(db, 'budgets'), where('vehicleId', '==', vehicleId));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          const docSnap = snap.docs[0];
+          return { id: docSnap.id, ...(docSnap.data() as Omit<Budget, 'id'>) };
+        }
+      } catch (error) {
+        console.warn('Firestore getBudgetByVehicle fallback local:', error);
+      }
+    }
+
     try {
       const budgets = await this._getStoredBudgets();
       return budgets.find(b => b.vehicleId === vehicleId) || null;
@@ -335,21 +510,40 @@ export const firestoreService = {
   },
 
   async approveBudget(budgetId: string): Promise<void> {
+    const approvedAt = new Date().toISOString();
     const budgets = await this._getStoredBudgets();
-    const updated = budgets.map(b => b.id === budgetId ? { 
-      ...b, 
-      status: 'approved' as const, 
-      approvedAt: new Date().toISOString() 
-    } : b);
+    const updated = budgets.map(b =>
+      b.id === budgetId ? { ...b, status: 'approved' as const, approvedAt } : b
+    );
     await AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(updated));
+
+    if (isFirebaseConfigured) {
+      try {
+        await updateDoc(doc(db, 'budgets', budgetId), {
+          status: 'approved',
+          approvedAt
+        });
+      } catch (error) {
+        console.warn('Erro ao aprovar orçamento no Firestore:', error);
+      }
+    }
   },
 
   async rejectBudget(budgetId: string): Promise<void> {
     const budgets = await this._getStoredBudgets();
-    const updated = budgets.map(b => b.id === budgetId ? { 
-      ...b, 
-      status: 'rejected' as const 
-    } : b);
+    const updated = budgets.map(b =>
+      b.id === budgetId ? { ...b, status: 'rejected' as const } : b
+    );
     await AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(updated));
+
+    if (isFirebaseConfigured) {
+      try {
+        await updateDoc(doc(db, 'budgets', budgetId), {
+          status: 'rejected'
+        });
+      } catch (error) {
+        console.warn('Erro ao recusar orçamento no Firestore:', error);
+      }
+    }
   }
 };

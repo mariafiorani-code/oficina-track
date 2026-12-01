@@ -7,17 +7,44 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "O OficinaTrack usa a câmera para fotografar motores e peças do veículo.",
+        "NSPhotoLibraryUsageDescription": "O OficinaTrack acessa a galeria para anexar fotos das peças do veículo."
+      }
     },
     "android": {
+      "package": "com.grupo3.oficinatrack",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE"
+      ],
       "predictiveBackGestureEnabled": false
     },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#1E6FFB"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O OficinaTrack acessa suas fotos para anexar imagens de peças.",
+          "cameraPermission": "O OficinaTrack usa a câmera para fotografar peças com defeito."
+        }
+      ]
+    ],
     "web": {
       "favicon": "./assets/favicon.png"
     }

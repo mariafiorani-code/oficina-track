@@ -14,6 +14,7 @@ export interface UserProfile {
   role: UserRole;
   phone?: string;
   password?: string;
+  pushToken?: string;
 }
 
 export interface Vehicle {

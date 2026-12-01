@@ -1,7 +1,35 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Vehicle, VehicleStatus, Budget, STATUS_LABELS, UserProfile } from '../types';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
+import { Platform } from 'react-native';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  query,
+  orderBy,
+} from 'firebase/firestore';
+import { db, isFirebaseConfigured } from './firebaseConfig';
+import { Vehicle, VehicleStatus, STATUS_LABELS, UserProfile } from '../types';
 
 const NOTIFICATIONS_KEY = '@oficina_track_notifications_v3';
+
+// Configura como as notificações push/locais aparecem com o app aberto
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+    }),
+  });
+}
 
 export interface AppNotification {
   id: string;
@@ -13,7 +41,7 @@ export interface AppNotification {
   timestamp: string;
   read: boolean;
   recipientRole: 'mechanic' | 'client';
-  recipientId?: string; // clientId se for cliente
+  recipientId?: string;
   type?: 'budget_approved' | 'budget_rejected' | 'status_changed' | 'photo_updated' | 'budget_created';
 }
 
@@ -58,8 +86,122 @@ const INITIAL_NOTIFICATIONS: AppNotification[] = [
   }
 ];
 
+const filterForUser = (all: AppNotification[], user: UserProfile | null): AppNotification[] => {
+  if (!user) return [];
+  if (user.role === 'mechanic') {
+    return all.filter(n => n.recipientRole === 'mechanic');
+  }
+  return all.filter(
+    n => n.recipientRole === 'client' && (!n.recipientId || n.recipientId === user.id)
+  );
+};
+
 export const notificationService = {
-  async _getAll(): Promise<AppNotification[]> {
+  // Registra permissões do Expo Notifications, cria canal Android e salva Expo Push Token no Firestore
+  async registerForPushNotificationsAsync(user?: UserProfile | null): Promise<string | null> {
+    if (Platform.OS === 'web') return null;
+
+    try {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'Atualizações OficinaTrack',
+          importance: Notifications.AndroidImportance.MAX,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#1E6FFB',
+        });
+      }
+
+      const { status: existingStatus } = await Notifications.getPermissionsAsync();
+      let finalStatus = existingStatus;
+      if (existingStatus !== 'granted') {
+        const { status } = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+      }
+
+      if (finalStatus !== 'granted') {
+        return null;
+      }
+
+      if (!Device.isDevice) {
+        return null;
+      }
+
+      const tokenData = await Notifications.getExpoPushTokenAsync();
+      const token = tokenData.data;
+
+      if (token && user && isFirebaseConfigured) {
+        try {
+          await setDoc(
+            doc(db, 'users', user.id),
+            { pushToken: token, updatedAt: new Date().toISOString() },
+            { merge: true }
+          );
+        } catch (err) {
+          console.warn('Não foi possível salvar pushToken no Firestore:', err);
+        }
+      }
+
+      return token;
+    } catch (error) {
+      console.warn('Expo Push Token indisponível neste ambiente:', error);
+      return null;
+    }
+  },
+
+  // Dispara notificação nativa imediata na barra do dispositivo via expo-notifications
+  async triggerLocalNotification(title: string, body: string, data?: Record<string, unknown>): Promise<void> {
+    if (Platform.OS === 'web') return;
+    try {
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title,
+          body,
+          data: data || {},
+          sound: true,
+        },
+        trigger: null,
+      });
+    } catch (error) {
+      console.warn('Erro ao agendar notificação local:', error);
+    }
+  },
+
+  // Envia Push Notification remota via Expo Push API usando o token salvo no Firestore
+  async sendRemotePushToUser(
+    targetUserId: string,
+    title: string,
+    body: string,
+    data?: Record<string, unknown>
+  ): Promise<void> {
+    if (!isFirebaseConfigured || !targetUserId) return;
+    try {
+      const userSnap = await getDoc(doc(db, 'users', targetUserId));
+      const pushToken = userSnap.exists() ? userSnap.data()?.pushToken : null;
+      if (!pushToken || typeof pushToken !== 'string' || !pushToken.startsWith('ExponentPushToken')) {
+        return;
+      }
+
+      await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Accept-encoding': 'gzip, deflate',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          to: pushToken,
+          sound: 'default',
+          title,
+          body,
+          data: data || {},
+        }),
+      });
+    } catch (error) {
+      console.warn('Falha ao enviar push notification remota:', error);
+    }
+  },
+
+  async _getLocalAll(): Promise<AppNotification[]> {
     try {
       const data = await AsyncStorage.getItem(NOTIFICATIONS_KEY);
       if (data) {
@@ -72,7 +214,7 @@ export const notificationService = {
     }
   },
 
-  async _saveAll(notifications: AppNotification[]): Promise<void> {
+  async _saveLocalAll(notifications: AppNotification[]): Promise<void> {
     try {
       await AsyncStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(notifications));
     } catch (e) {
@@ -80,20 +222,76 @@ export const notificationService = {
     }
   },
 
+  async _getAll(): Promise<AppNotification[]> {
+    if (isFirebaseConfigured) {
+      try {
+        const q = query(collection(db, 'notifications'), orderBy('timestamp', 'desc'));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          const list = snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<AppNotification, 'id'>) }));
+          await this._saveLocalAll(list);
+          return list;
+        }
+        // Semeia notificações iniciais em um Firestore recém-criado
+        const batch = writeBatch(db);
+        for (const item of INITIAL_NOTIFICATIONS) {
+          batch.set(doc(db, 'notifications', item.id), item);
+        }
+        await batch.commit();
+        await this._saveLocalAll(INITIAL_NOTIFICATIONS);
+        return INITIAL_NOTIFICATIONS;
+      } catch (error) {
+        console.warn('Firestore notifications fallback para local:', error);
+      }
+    }
+    return this._getLocalAll();
+  },
+
   // Retorna notificações específicas do usuário logado (Mecânico vs Cliente)
   async getNotificationsForUser(user: UserProfile | null): Promise<AppNotification[]> {
     const all = await this._getAll();
-    if (!user) return [];
+    return filterForUser(all, user);
+  },
 
-    if (user.role === 'mechanic') {
-      // Seu Carlos recebe notificações de aprovação/recusa de orçamento dos clientes
-      return all.filter(n => n.recipientRole === 'mechanic');
+  // Escuta notificações em tempo real no Firestore e dispara alerta local ao chegar nova notificação
+  subscribeToNotifications(
+    user: UserProfile | null,
+    onUpdate: (notifications: AppNotification[]) => void
+  ): () => void {
+    if (!user || !isFirebaseConfigured) {
+      return () => {};
     }
 
-    // Cliente recebe notificações direcionadas a ele ou ao seu veículo
-    return all.filter(n => 
-      n.recipientRole === 'client' && 
-      (!n.recipientId || n.recipientId === user.id)
+    let initialLoad = true;
+    const knownIds = new Set<string>();
+    const q = query(collection(db, 'notifications'), orderBy('timestamp', 'desc'));
+
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const all = snapshot.docs.map(d => ({
+          id: d.id,
+          ...(d.data() as Omit<AppNotification, 'id'>),
+        }));
+        this._saveLocalAll(all);
+
+        const userNotifs = filterForUser(all, user);
+        if (initialLoad) {
+          userNotifs.forEach(n => knownIds.add(n.id));
+          initialLoad = false;
+        } else {
+          userNotifs.forEach(n => {
+            if (!knownIds.has(n.id) && !n.read) {
+              knownIds.add(n.id);
+              this.triggerLocalNotification(n.title, n.message, { vehicleId: n.vehicleId });
+            }
+          });
+        }
+        onUpdate(userNotifs);
+      },
+      (error) => {
+        console.warn('Erro no listener de notificações Firestore:', error);
+      }
     );
   },
 
@@ -110,9 +308,25 @@ export const notificationService = {
       read: false,
     };
 
-    const all = await this._getAll();
-    const updated = [newNotif, ...all];
-    await this._saveAll(updated);
+    const all = await this._getLocalAll();
+    await this._saveLocalAll([newNotif, ...all]);
+
+    if (isFirebaseConfigured) {
+      try {
+        await setDoc(doc(db, 'notifications', newNotif.id), newNotif);
+      } catch (error) {
+        console.warn('Erro ao gravar notificação no Firestore:', error);
+      }
+
+      const targetUserId = notif.recipientRole === 'mechanic' ? 'mechanic_001' : notif.recipientId;
+      if (targetUserId) {
+        await this.sendRemotePushToUser(targetUserId, notif.title, notif.message, {
+          vehicleId: notif.vehicleId,
+          type: notif.type,
+        });
+      }
+    }
+
     return newNotif;
   },
 
@@ -189,31 +403,53 @@ export const notificationService = {
   async markAllAsRead(user: UserProfile | null): Promise<void> {
     if (!user) return;
     const all = await this._getAll();
+    const toUpdate: string[] = [];
     const updated = all.map(n => {
-      if (user.role === 'mechanic' && n.recipientRole === 'mechanic') {
-        return { ...n, read: true };
-      }
-      if (user.role === 'client' && n.recipientRole === 'client' && (!n.recipientId || n.recipientId === user.id)) {
+      const belongs =
+        (user.role === 'mechanic' && n.recipientRole === 'mechanic') ||
+        (user.role === 'client' && n.recipientRole === 'client' && (!n.recipientId || n.recipientId === user.id));
+      if (belongs && !n.read) {
+        toUpdate.push(n.id);
         return { ...n, read: true };
       }
       return n;
     });
-    await this._saveAll(updated);
+    await this._saveLocalAll(updated);
+
+    if (isFirebaseConfigured && toUpdate.length > 0) {
+      try {
+        await Promise.all(toUpdate.map(id => updateDoc(doc(db, 'notifications', id), { read: true })));
+      } catch (error) {
+        console.warn('Erro ao marcar lidas no Firestore:', error);
+      }
+    }
   },
 
   // Limpa notificações do usuário
   async clearAll(user: UserProfile | null): Promise<void> {
     if (!user) return;
     const all = await this._getAll();
+    const toDelete: string[] = [];
     const remaining = all.filter(n => {
-      if (user.role === 'mechanic' && n.recipientRole === 'mechanic') {
-        return false;
-      }
-      if (user.role === 'client' && n.recipientRole === 'client' && (!n.recipientId || n.recipientId === user.id)) {
+      const belongs =
+        (user.role === 'mechanic' && n.recipientRole === 'mechanic') ||
+        (user.role === 'client' && n.recipientRole === 'client' && (!n.recipientId || n.recipientId === user.id));
+      if (belongs) {
+        toDelete.push(n.id);
         return false;
       }
       return true;
     });
-    await this._saveAll(remaining);
+    await this._saveLocalAll(remaining);
+
+    if (isFirebaseConfigured && toDelete.length > 0) {
+      try {
+        const batch = writeBatch(db);
+        toDelete.forEach(id => batch.delete(doc(db, 'notifications', id)));
+        await batch.commit();
+      } catch (error) {
+        console.warn('Erro ao limpar notificações no Firestore:', error);
+      }
+    }
   }
 };

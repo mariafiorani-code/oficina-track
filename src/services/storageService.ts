@@ -1,7 +1,19 @@
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { storage } from './firebaseConfig';
+import { storage, isFirebaseConfigured } from './firebaseConfig';
 import * as ImagePicker from 'expo-image-picker';
 import { Alert } from 'react-native';
+
+// Converte URI local (file:// ou content://) para Blob de forma compatível com Android/iOS/Web
+const uriToBlob = (uri: string): Promise<Blob> => {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.onload = () => resolve(xhr.response);
+    xhr.onerror = () => reject(new TypeError('Falha ao converter imagem para upload'));
+    xhr.responseType = 'blob';
+    xhr.open('GET', uri, true);
+    xhr.send(null);
+  });
+};
 
 export const storageService = {
   // Solicita permissão e abre a galeria para selecionar imagens
@@ -61,33 +73,36 @@ export const storageService = {
     }
   },
 
-  // Upload no Firebase Storage com fallback para URI local
+  // Upload real no Firebase Storage quando configurado, com fallback para URI local
   async uploadImage(uri: string, path: string): Promise<string> {
+    // URLs remotas já hospedadas (ex.: imagens de exemplo) não precisam de novo upload
+    if (!uri || uri.startsWith('http://') || uri.startsWith('https://')) {
+      return uri;
+    }
+
+    if (!isFirebaseConfigured) {
+      return uri;
+    }
+
     try {
-      const response = await fetch(uri);
-      const blob = await response.blob();
-      
+      const blob = await uriToBlob(uri);
       const storageRef = ref(storage, path);
-      await uploadBytes(storageRef, blob);
-      
+      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
       const downloadURL = await getDownloadURL(storageRef);
       return downloadURL;
-    } catch {
-      // Se Firebase Storage estiver offline ou sem credenciais ativas,
-      // preservamos a URI local ou data URI da foto para que o app continue funcionando
+    } catch (error) {
+      console.warn('Fallback local no Storage:', error);
       return uri;
     }
   },
 
   async uploadVehiclePhotos(vehicleId: string, uris: string[]): Promise<string[]> {
     const urls: string[] = [];
-    
     for (let i = 0; i < uris.length; i++) {
       const path = `vehicles/${vehicleId}/photo_${Date.now()}_${i}.jpg`;
       const url = await this.uploadImage(uris[i], path);
       urls.push(url);
     }
-    
     return urls;
   }
 };

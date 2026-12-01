@@ -114,9 +114,10 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
           onPress: async () => {
             const uri = await storageService.takePhoto();
             if (uri && vehicle) {
-              await firestoreService.updateVehiclePhoto(vehicle.id, uri);
-              setVehicle({ ...vehicle, photos: [uri] });
-              await notificationService.notifyClientPhotoUpdated(vehicle);
+              const savedUri = await firestoreService.updateVehiclePhoto(vehicle.id, uri);
+              const updatedVehicle = { ...vehicle, photos: [savedUri] };
+              setVehicle(updatedVehicle);
+              await notificationService.notifyClientPhotoUpdated(updatedVehicle);
               Alert.alert('Foto Atualizada! 📸', 'A foto da peça/motor foi salva no cadastro do veículo.');
             }
           }
@@ -126,9 +127,10 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
           onPress: async () => {
             const uri = await storageService.pickImage();
             if (uri && vehicle) {
-              await firestoreService.updateVehiclePhoto(vehicle.id, uri);
-              setVehicle({ ...vehicle, photos: [uri] });
-              await notificationService.notifyClientPhotoUpdated(vehicle);
+              const savedUri = await firestoreService.updateVehiclePhoto(vehicle.id, uri);
+              const updatedVehicle = { ...vehicle, photos: [savedUri] };
+              setVehicle(updatedVehicle);
+              await notificationService.notifyClientPhotoUpdated(updatedVehicle);
               Alert.alert('Foto Atualizada! 📸', 'A foto da peça/motor foi salva no cadastro do veículo.');
             }
           }
@@ -144,9 +146,10 @@ export const VehicleDetailsScreen: React.FC<any> = ({ route, navigation }) => {
             ];
             const nextPhoto = samplePhotos.find(p => p !== vehicle?.photos?.[0]) || samplePhotos[0];
             if (vehicle) {
-              await firestoreService.updateVehiclePhoto(vehicle.id, nextPhoto);
-              setVehicle({ ...vehicle, photos: [nextPhoto] });
-              await notificationService.notifyClientPhotoUpdated(vehicle);
+              const savedUri = await firestoreService.updateVehiclePhoto(vehicle.id, nextPhoto);
+              const updatedVehicle = { ...vehicle, photos: [savedUri] };
+              setVehicle(updatedVehicle);
+              await notificationService.notifyClientPhotoUpdated(updatedVehicle);
               Alert.alert('Foto Atualizada! 📸', 'Nova foto do motor/peça atribuída com sucesso.');
             }
           }

@@ -11,6 +11,26 @@ export const useVehicles = (currentUser: UserProfile | null) => {
   const [selectedStatus, setSelectedStatus] = useState<VehicleStatus | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const applyFilters = useCallback((
+    data: Vehicle[],
+    status: VehicleStatus | 'all',
+    query: string
+  ) => {
+    let result = [...data];
+    if (status !== 'all') {
+      result = result.filter(v => v.currentStatus === status);
+    }
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      result = result.filter(v =>
+        v.plate.toLowerCase().includes(q) ||
+        v.model.toLowerCase().includes(q) ||
+        v.clientName.toLowerCase().includes(q)
+      );
+    }
+    setFilteredVehicles(result);
+  }, []);
+
   const loadVehicles = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -24,35 +44,24 @@ export const useVehicles = (currentUser: UserProfile | null) => {
     } finally {
       setLoading(false);
     }
-  }, [currentUser, selectedStatus, searchQuery]);
-
-  const applyFilters = (
-    data: Vehicle[], 
-    status: VehicleStatus | 'all', 
-    query: string
-  ) => {
-    let result = [...data];
-    if (status !== 'all') {
-      result = result.filter(v => v.currentStatus === status);
-    }
-    if (query.trim()) {
-      const q = query.toLowerCase();
-      result = result.filter(v => 
-        v.plate.toLowerCase().includes(q) ||
-        v.model.toLowerCase().includes(q) ||
-        v.clientName.toLowerCase().includes(q)
-      );
-    }
-    setFilteredVehicles(result);
-  };
+  }, [currentUser, selectedStatus, searchQuery, applyFilters]);
 
   useEffect(() => {
     loadVehicles();
+
+    // Escuta atualizações em tempo real no Firebase Firestore quando configurado
+    const unsubscribe = firestoreService.subscribeToVehicles(currentUser, (liveData) => {
+      setVehicles(liveData);
+      applyFilters(liveData, selectedStatus, searchQuery);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
   }, [currentUser?.id, currentUser?.role]);
 
   useEffect(() => {
     applyFilters(vehicles, selectedStatus, searchQuery);
-  }, [selectedStatus, searchQuery, vehicles]);
+  }, [selectedStatus, searchQuery, vehicles, applyFilters]);
 
   return { 
     vehicles: filteredVehicles, 

@@ -63,7 +63,12 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
   useFocusEffect(
     useCallback(() => {
       loadNotifications();
-    }, [loadNotifications])
+      const unsubscribe = notificationService.subscribeToNotifications(user, (liveList) => {
+        setNotifications(liveList);
+        setUnreadNotifCount(liveList.filter(n => !n.read).length);
+      });
+      return () => unsubscribe();
+    }, [loadNotifications, user])
   );
 
   const handleRefresh = async () => {
