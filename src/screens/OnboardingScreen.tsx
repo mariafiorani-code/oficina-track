@@ -45,7 +45,7 @@ export const OnboardingScreen: React.FC<any> = ({ navigation }) => {
       <View style={styles.backgroundImage}>
         <Image
           source={{ uri: slide.image }}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />
         <View style={styles.overlay} />

@@ -130,7 +130,7 @@ export const VehicleListScreen: React.FC<any> = ({ navigation }) => {
             <View style={styles.heroBanner}>
               <Image
                 source={{ uri: 'https://images.unsplash.com/photo-1486006920555-c77dce18193b?auto=format&fit=crop&w=800&q=80' }}
-                style={[StyleSheet.absoluteFillObject, { borderRadius: borderRadius.xl }]}
+                style={[StyleSheet.absoluteFill, { borderRadius: borderRadius.xl }]}
                 resizeMode="cover"
               />
               <View style={styles.heroOverlay}>
