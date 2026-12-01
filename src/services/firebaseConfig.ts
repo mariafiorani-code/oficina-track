@@ -3,17 +3,15 @@ import { getFirestore } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import { getStorage } from 'firebase/storage';
 
-// Configuração do Firebase Console:
-// 1. Acesse https://console.firebase.google.com/ e crie seu projeto
-// 2. Registre um app Web (</>) e cole abaixo o objeto firebaseConfig gerado
-// 3. Ative Authentication (E-mail/Senha e Anônimo), Firestore Database e Storage
+// Credenciais reais do projeto OficinaTrack no Firebase Console
 const firebaseConfig = {
-  apiKey: "AIzaSyDemoKeyForOficinaTrackProject2026",
-  authDomain: "oficina-track-extensao.firebaseapp.com",
-  projectId: "oficina-track-extensao",
-  storageBucket: "oficina-track-extensao.appspot.com",
-  messagingSenderId: "123456789012",
-  appId: "1:123456789012:web:abcdef123456789"
+  apiKey: "AIzaSyBITkfCNVBzsIw9bL3-0iO0bIQTWpKDENs",
+  authDomain: "oficina-track.firebaseapp.com",
+  projectId: "oficina-track",
+  storageBucket: "oficina-track.firebasestorage.app",
+  messagingSenderId: "1033520300498",
+  appId: "1:1033520300498:web:d2f53a9627be65d906480b",
+  measurementId: "G-8ZQ0EBWFWS"
 };
 
 // Detecta automaticamente se credenciais reais do Firebase Console já foram configuradas

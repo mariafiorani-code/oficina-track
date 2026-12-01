@@ -85,11 +85,19 @@ export const storageService = {
     }
 
     try {
-      const blob = await uriToBlob(uri);
-      const storageRef = ref(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const downloadURL = await getDownloadURL(storageRef);
-      return downloadURL;
+      const uploadTask = (async () => {
+        const blob = await uriToBlob(uri);
+        const storageRef = ref(storage, path);
+        await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+        return await getDownloadURL(storageRef);
+      })();
+
+      // Timeout de 5s para fallback instantâneo caso Storage (plano Blaze) não esteja ativo
+      const timeoutTask = new Promise<string>((_, reject) =>
+        setTimeout(() => reject(new Error('Storage timeout')), 5000)
+      );
+
+      return await Promise.race([uploadTask, timeoutTask]);
     } catch (error) {
       console.warn('Fallback local no Storage:', error);
       return uri;
